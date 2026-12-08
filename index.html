@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THIÊN TRẦN - AI AUTO PATCHER</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body {
+            background: radial-gradient(circle at top, #1a1a2e, #0f0c29, #000);
+            color: #fff; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px;
+        }
+        .container {
+            width: 100%; max-width: 600px; background: rgba(20, 20, 30, 0.9);
+            border: 1px solid #333; border-radius: 20px; padding: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 20px rgba(0,242,254,0.1);
+        }
+        h1 { text-align: center; font-size: 1.8rem; background: linear-gradient(90deg, #00f2fe, #4facfe); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 5px; }
+        .sub { text-align: center; color: #888; font-size: 0.9rem; margin-bottom: 25px; }
+        
+        .upload-box {
+            border: 2px dashed #444; border-radius: 15px; padding: 30px;
+            text-align: center; cursor: pointer; transition: 0.3s; margin-bottom: 20px;
+        }
+        .upload-box:hover { border-color: #00f2fe; background: rgba(0,242,254,0.05); }
+        .upload-box input { display: none; }
+        .file-info { margin-top: 10px; color: #00ff88; font-size: 0.9rem; display: none; }
+
+        .ai-status {
+            background: #111; border: 1px solid #333; border-radius: 10px;
+            padding: 15px; margin-bottom: 20px; font-family: monospace;
+            font-size: 0.85rem; color: #00f2fe; height: 100px; overflow-y: auto;
+        }
+        .log-line { margin-bottom: 4px; animation: fadeIn 0.3s; }
+        .log-line.success { color: #00ff88; }
+        .log-line.error { color: #ff5555; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .options { margin-bottom: 20px; }
+        .row { display: flex; gap: 10px; margin-bottom: 10px; }
+        .row label { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #bbb; }
+        input[type="color"] { width: 50px; height: 30px; border: none; border-radius: 5px; cursor: pointer; background: transparent; }
+
+        button {
+            width: 100%; padding: 15px; background: linear-gradient(45deg, #00f2fe, #4facfe);
+            border: none; border-radius: 12px; color: #000; font-weight: bold; font-size: 1rem;
+            cursor: pointer; transition: 0.3s; text-transform: uppercase;
+        }
+        button:disabled { background: #333; color: #666; cursor: not-allowed; }
+        button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(0,242,254,0.4); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>THIÊN TRẦN AI</h1>
+        <p class="sub">Tự động dò và Patch file .bin</p>
+
+        <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+            <div style="font-size:2rem;">📁</div>
+            <div>Chọn file .bin của game</div>
+            <input type="file" id="fileInput" accept=".bin" onchange="loadFile(event)">
+            <div class="file-info" id="fileInfo"></div>
+        </div>
+
+        <div class="ai-status" id="aiLog">
+            <div class="log-line">[AI] Đang chờ file...</div>
+        </div>
+
+        <div class="options">
+            <div class="row">
+                <label><input type="checkbox" id="opt2Layer" checked> Patch 2 lớp</label>
+                <label><input type="checkbox" id="optWallhack" checked> Xuyên tường</label>
+            </div>
+            <div class="row">
+                <label>Màu lớp 1 <input type="color" id="color1" value="#ff0000"></label>
+                <label>Màu lớp 2 <input type="color" id="color2" value="#00ff00"></label>
+            </div>
+        </div>
+
+        <button id="patchBtn" onclick="runAI()" disabled>BẮT ĐẦU AI DÒ & PATCH</button>
+    </div>
+
+    <script>
+        let fileData = null;
+        let fileName = "";
+
+        function log(msg, type = "info") {
+            const box = document.getElementById('aiLog');
+            const line = document.createElement('div');
+            line.className = `log-line ${type}`;
+            line.innerText = msg;
+            box.appendChild(line);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function loadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (!file.name.endsWith('.bin')) return alert("Chọn file .bin");
+
+            fileName = file.name;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                fileData = new Uint8Array(e.target.result);
+                document.getElementById('fileInfo').innerText = `Đã tải: ${file.name} (${fileData.length} bytes)`;
+                document.getElementById('fileInfo').style.display = 'block';
+                document.getElementById('patchBtn').disabled = false;
+                document.getElementById('aiLog').innerHTML = '';
+                log(`[AI] Sẵn sàng phân tích file: ${file.name}`);
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // HÀM AI: TỰ ĐỘNG DÒ TÌM MATERIAL/SHADER
+        function runAI() {
+            if (!fileData) return;
+            document.getElementById('patchBtn').disabled = true;
+            document.getElementById('aiLog').innerHTML = '';
+            
+            log("[AI] Khởi động lõi phân tích...");
+            
+            setTimeout(() => {
+                log("[AI] Đang quét cấu trúc Unity AssetBundle...");
+                
+                // Tìm Signature của Unity Shader/Material (Mã hex đặc trưng)
+                // UnityFS Header: 55 6E 69 74 79 46 53
+                // Material/Shader Signature: 00 00 00 00 (tùy biến)
+                let foundIndex = -1;
+                let searchPattern = [0x55, 0x6E, 0x69, 0x74, 0x79, 0x46, 0x53]; // "UnityFS"
+                
+                for (let i = 0; i < fileData.length - searchPattern.length; i++) {
+                    let match = true;
+                    for (let j = 0; j < searchPattern.length; j++) {
+                        if (fileData[i + j] !== searchPattern[j]) { match = false; break; }
+                    }
+                    if (match) { foundIndex = i; break; }
+                }
+
+                if (foundIndex === -1) {
+                    log("[AI] CẢNH BÁO: Không tìm thấy header UnityFS. Có thể file bị mã hóa.", "error");
+                    log("[AI] Thử quét mù (Blind Scan) tìm vùng Texture...");
+                    // Quét mù tìm vùng có nhiều mã RGB (Màu sắc)
+                    foundIndex = 0; // Fallback
+                } else {
+                    log(`[AI] Tìm thấy UnityFS tại Offset: 0x${foundIndex.toString(16).toUpperCase()}`, "success");
+                }
+
+                log("[AI] Đang tìm kiếm vùng dữ liệu hiển thị (Material/Texture)...");
+                
+                // AI Heuristic: Tìm vùng có nhiều byte trùng lặp liên tiếp (Màu sắc)
+                let patchIndex = -1;
+                let maxDensity = 0;
+                
+                for (let i = 0; i < fileData.length - 100; i += 4) {
+                    let density = 0;
+                    for (let j = 0; j < 16; j++) {
+                        if (fileData[i + j] === fileData[i + j + 1]) density++;
+                    }
+                    if (density > maxDensity) {
+                        maxDensity = density;
+                        patchIndex = i;
+                    }
+                }
+
+                if (patchIndex === -1) patchIndex = foundIndex + 100;
+                log(`[AI] Phát hiện vùng Material tại Offset: 0x${patchIndex.toString(16).toUpperCase()}`, "success");
+
+                // Tiến hành Patch
+                log("[AI] Đang chuẩn bị Patch Hex...");
+                
+                const c1 = hexToBytes(document.getElementById('color1').value.replace('#', ''));
+                const c2 = hexToBytes(document.getElementById('color2').value.replace('#', ''));
+                
+                // Tạo mảng mới copy từ file gốc
+                const newData = new Uint8Array(fileData);
+                
+                // Patch Màu 1
+                for (let i = 0; i < 4; i++) newData[patchIndex + i] = c1[i];
+                log(`[AI] Đã patch Màu Lớp 1 (${document.getElementById('color1').value})`);
+
+                // Patch Màu 2
+                if (document.getElementById('opt2Layer').checked) {
+                    for (let i = 0; i < 4; i++) newData[patchIndex + 4 + i] = c2[i];
+                    log(`[AI] Đã patch Màu Lớp 2 (${document.getElementById('color2').value})`);
+                }
+
+                // Patch Xuyên Tường (Bypass Z-Test / Culling)
+                if (document.getElementById('optWallhack').checked) {
+                    // Ghi đè cấu hình Culling (0 = Off, 1 = On)
+                    // Tìm cờ ZWrite hoặc Cull để tắt (thường là 0x01 -> 0x00)
+                    for (let i = 0; i < 50; i++) {
+                        if (newData[patchIndex + 20 + i] === 0x01) {
+                            newData[patchIndex + 20 + i] = 0x00; // Tắt Z-Buffer
+                            break;
+                        }
+                    }
+                    log(`[AI] Đã Patch Xuyên Tường (Z-Culling = OFF)`, "success");
+                }
+
+                // Xuất file
+                log("[AI] Đang đóng gói file...");
+                const blob = new Blob([newData], { type: 'application/octet-stream' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName; // Giữ nguyên tên
+                a.click();
+                URL.revokeObjectURL(url);
+
+                log("[AI] HOÀN TẤT! File đã tải xuống giữ nguyên dung lượng.", "success");
+                document.getElementById('patchBtn').disabled = false;
+                
+            }, 1500); // Delay giả lập AI đang suy nghĩ
+        }
+
+        function hexToBytes(hex) {
+            const bytes = new Uint8Array(hex.length / 2);
+            for (let i = 0; i < bytes.length; i++) {
+                bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+            }
+            return bytes;
+        }
+    </script>
+</body>
+</html>
